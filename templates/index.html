@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Navigasi Multi-Tujuan (Dijkstra & Greedy)</title>
+    <title>Navigasi Multi-Tujuan (Sesuai Urutan & Greedy)</title>
     <!-- Pustaka Peta Gratis OpenStreetMap (Leaflet.js) -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -13,7 +13,7 @@
         
         /* Panel Kontrol Kiri */
         #sidebar {
-            width: 410px; background: #ffffff; padding: 20px;
+            width: 420px; background: #ffffff; padding: 20px;
             overflow-y: auto; box-shadow: 2px 0 10px rgba(0,0,0,0.1); z-index: 1000;
         }
         h2 { margin-top: 0; color: #00880c; font-size: 20px; }
@@ -34,15 +34,26 @@
             background: #eef5ff; padding: 7px 10px; margin-bottom: 5px;
             border-radius: 5px; display: flex; justify-content: space-between; align-items: center; font-size: 13px;
         }
-        .btn-hapus { background: #e53935; color: white; border: none; border-radius: 4px; width: auto; padding: 3px 8px; margin: 0; cursor: pointer; }
+        .grup-aksi-item { display: flex; gap: 4px; }
+        .btn-kecil {
+            background: #607d8b; color: white; border: none; border-radius: 4px;
+            width: auto; padding: 3px 7px; margin: 0; cursor: pointer; font-size: 12px;
+        }
+        .btn-hapus { background: #e53935; }
         
-        .btn-hitung { background: #00aa13; color: white; font-weight: bold; border: none; cursor: pointer; margin-top: 14px; }
-        .btn-hitung:hover { background: #008f10; }
+        /* Tombol Dua Mode Wajib + Bandingkan */
+        .btn-mode1 { background: #1976d2; color: white; font-weight: bold; border: none; cursor: pointer; margin-top: 12px; }
+        .btn-mode1:hover { background: #125aa3; }
+        .btn-mode2 { background: #00aa13; color: white; font-weight: bold; border: none; cursor: pointer; margin-top: 8px; }
+        .btn-mode2:hover { background: #008f10; }
+        .btn-banding { background: #6a1b9a; color: white; font-weight: bold; border: none; cursor: pointer; margin-top: 8px; }
+        .btn-banding:hover { background: #4a148c; }
+
         .btn-simulasi { background: #ff9800; color: white; font-weight: bold; border: none; cursor: pointer; margin-top: 8px; display: none; }
         .btn-simulasi:hover { background: #e68900; }
         .btn-reset { background: #757575; color: white; border: none; cursor: pointer; margin-top: 8px; }
 
-        /* Kartu Hasil Perbandingan */
+        /* Kartu Hasil */
         .kartu-hasil {
             margin-top: 14px; padding: 12px; border-radius: 8px;
             border-left: 5px solid #ccc; background: #fafafa; font-size: 13px;
@@ -68,7 +79,14 @@
             display: flex; align-items: center; justify-content: center;
             font-size: 15px; font-weight: bold;
         }
-        .pin-tujuan {
+        .pin-tujuan-manual {
+            width: 30px; height: 30px; background: #1976d2; color: white;
+            border-radius: 50%; border: 3px solid white;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 14px; font-weight: bold;
+        }
+        .pin-tujuan-greedy {
             width: 30px; height: 30px; background: #00aa13; color: white;
             border-radius: 50%; border: 3px solid white;
             box-shadow: 0 2px 6px rgba(0,0,0,0.4);
@@ -102,7 +120,7 @@
         {% endfor %}
     </select>
 
-    <label>2. Tambah Titik Tujuan:</label>
+    <label>2. Daftar Titik Tujuan (Urutan Input):</label>
     <div class="baris-tambah">
         <select id="select-tujuan">
             {% for lok in daftar_lokasi %}
@@ -114,8 +132,12 @@
 
     <ul id="daftar-tujuan"></ul>
 
-    <button class="btn-hitung" onclick="prosesHitungRute()">Hitung & Bandingkan Rute</button>
-    <button class="btn-simulasi" id="btn-simulasi" onclick="jalankanSimulasiKurir()">🏍️ Mulai Simulasi Kurir (Greedy)</button>
+    <!-- Tiga Tombol Cara Menjalankan Rute -->
+    <button class="btn-mode1" onclick="jalankanMode('manual')">1. Jalankan Sesuai Urutan</button>
+    <button class="btn-mode2" onclick="jalankanMode('greedy')">2. Jalankan Otomatis (Greedy)</button>
+    <button class="btn-banding" onclick="jalankanMode('banding')">Bandingkan Kedua Rute</button>
+
+    <button class="btn-simulasi" id="btn-simulasi" onclick="jalankanSimulasiKurir()">🏍️ Mulai Simulasi Kurir</button>
     <button class="btn-reset" onclick="resetSemua()">Reset Pilihan</button>
 
     <div id="area-hasil"></div>
@@ -138,14 +160,15 @@
     }).addTo(map);
 
     let tujuanTerpilih = [];
-    let urutanNomorPin = []; // Menyimpan urutan nomor yang ditampilkan pada pin hijau
-    let sudahDihitung = false;
+    let urutanNomorPin = [];
+    let warnaPinAktif = 'greedy'; // 'manual' (biru) atau 'greedy' (hijau)
 
     let layerMarker = L.layerGroup().addTo(map);
     let layerRuteManual = null;
     let layerRuteGreedy = null;
     let markerKurir = null;
-    let koordinatGreedyTerakhir = [];
+    let koordinatSimulasiAktif = [];
+    let namaModeSimulasi = "";
 
     // Gambar jaringan jalan dasar (Graph)
     DATA_JALAN.forEach(jalan => {
@@ -154,7 +177,7 @@
          .addTo(map);
     });
 
-    // Tampilkan pin kustom (Bendera Awal, Lingkaran Bernomor, atau Titik Biasa)
+    // Tampilkan pin kustom di peta
     function perbaruiTampilanPin() {
         layerMarker.clearLayers();
         const idAwal = document.getElementById('select-awal').value;
@@ -164,7 +187,6 @@
             let status;
 
             if (lok.id === idAwal) {
-                // Pin Merah Berikon Bendera untuk Titik Awal
                 ikonPin = L.divIcon({
                     className: '',
                     html: '<div class="pin-awal">🚩</div>',
@@ -173,18 +195,16 @@
                 });
                 status = 'TITIK AWAL (START)';
             } else if (urutanNomorPin.includes(lok.id)) {
-                // Pin Hijau Bernomor Urut (1, 2, 3, ...)
                 const nomor = urutanNomorPin.indexOf(lok.id) + 1;
+                const kelasPin = (warnaPinAktif === 'manual') ? 'pin-tujuan-manual' : 'pin-tujuan-greedy';
                 ikonPin = L.divIcon({
                     className: '',
-                    html: `<div class="pin-tujuan">${nomor}</div>`,
+                    html: `<div class="${kelasPin}">${nomor}</div>`,
                     iconSize: [30, 30],
                     iconAnchor: [15, 15]
                 });
-                const labelMode = sudahDihitung ? 'Urutan Greedy' : 'Urutan Input';
-                status = `TUJUAN #${nomor} (${labelMode})`;
+                status = `TUJUAN #${nomor}`;
             } else {
-                // Titik Lokasi Biasa
                 ikonPin = L.divIcon({
                     className: '',
                     html: '<div class="pin-biasa"></div>',
@@ -199,12 +219,12 @@
             marker.bindPopup(`<b>${lok.nama}</b><br>ID: ${lok.id}<br>${status}`);
             marker.bindTooltip(lok.id, { permanent: true, direction: 'top', offset: [0, -14] });
 
-            // Klik pin di peta untuk menambah tujuan secara cepat
+            // Klik pin di peta untuk menambah tujuan
             marker.on('click', () => {
                 if (lok.id !== idAwal && !tujuanTerpilih.includes(lok.id)) {
                     tujuanTerpilih.push(lok.id);
                     urutanNomorPin = [...tujuanTerpilih];
-                    sudahDihitung = false;
+                    warnaPinAktif = 'manual';
                     renderDaftarTujuan();
                     perbaruiTampilanPin();
                 }
@@ -214,10 +234,9 @@
 
     function ubahTitikAwal() {
         const idAwal = document.getElementById('select-awal').value;
-        // Hapus titik awal baru jika kebetulan sebelumnya ada di daftar tujuan
         tujuanTerpilih = tujuanTerpilih.filter(id => id !== idAwal);
         urutanNomorPin = [...tujuanTerpilih];
-        sudahDihitung = false;
+        warnaPinAktif = 'manual';
         renderDaftarTujuan();
         perbaruiTampilanPin();
     }
@@ -236,7 +255,21 @@
         }
         tujuanTerpilih.push(idTujuan);
         urutanNomorPin = [...tujuanTerpilih];
-        sudahDihitung = false;
+        warnaPinAktif = 'manual';
+        renderDaftarTujuan();
+        perbaruiTampilanPin();
+    }
+
+    function geserUrutan(index, arah) {
+        const targetIndex = index + arah;
+        if (targetIndex < 0 || targetIndex >= tujuanTerpilih.length) return;
+
+        const sementara = tujuanTerpilih[index];
+        tujuanTerpilih[index] = tujuanTerpilih[targetIndex];
+        tujuanTerpilih[targetIndex] = sementara;
+
+        urutanNomorPin = [...tujuanTerpilih];
+        warnaPinAktif = 'manual';
         renderDaftarTujuan();
         perbaruiTampilanPin();
     }
@@ -244,7 +277,7 @@
     function hapusTujuan(index) {
         tujuanTerpilih.splice(index, 1);
         urutanNomorPin = [...tujuanTerpilih];
-        sudahDihitung = false;
+        warnaPinAktif = 'manual';
         renderDaftarTujuan();
         perbaruiTampilanPin();
     }
@@ -257,17 +290,21 @@
             ul.innerHTML += `
                 <li>
                     <span><b>#${idx + 1}</b> ${lok.nama} (${id})</span>
-                    <button class="btn-hapus" onclick="hapusTujuan(${idx})">Hapus</button>
+                    <div class="grup-aksi-item">
+                        <button class="btn-kecil" title="Naikkan urutan" onclick="geserUrutan(${idx}, -1)">&uarr;</button>
+                        <button class="btn-kecil" title="Turunkan urutan" onclick="geserUrutan(${idx}, 1)">&darr;</button>
+                        <button class="btn-kecil btn-hapus" onclick="hapusTujuan(${idx})">Hapus</button>
+                    </div>
                 </li>
             `;
         });
     }
 
-    // Kirim data ke Python (/hitung_rute) dan gambar hasilnya
-    async function prosesHitungRute() {
+    // Fungsi Utama Menjalankan Mode 1 (Manual), Mode 2 (Greedy), atau Bandingkan
+    async function jalankanMode(modeDipilih) {
         const idAwal = document.getElementById('select-awal').value;
         if (tujuanTerpilih.length < 2) {
-            alert("Pilih minimal 2 titik tujuan agar perbandingan terlihat!");
+            alert("Pilih minimal 2 titik tujuan terlebih dahulu!");
             return;
         }
 
@@ -283,38 +320,94 @@
             return;
         }
 
+        // Bersihkan garis rute & kurir lama
         if (layerRuteManual) map.removeLayer(layerRuteManual);
         if (layerRuteGreedy) map.removeLayer(layerRuteGreedy);
         if (markerKurir) map.removeLayer(markerKurir);
 
-        // Garis Biru Putus-putus = Sesuai Urutan
-        layerRuteManual = L.polyline(hasil.manual.koordinat_jalur, {
-            color: '#1976d2', weight: 5, dashArray: '10, 10', opacity: 0.85
-        }).addTo(map);
+        const btnSimulasi = document.getElementById('btn-simulasi');
 
-        // Garis Hijau Tebal = Otomatis (Greedy)
-        layerRuteGreedy = L.polyline(hasil.greedy.koordinat_jalur, {
-            color: '#00aa13', weight: 6, opacity: 0.9
-        }).addTo(map);
+        if (modeDipilih === 'manual') {
+            // MODE 1: SESUAI URUTAN INPUT PENGGUNA
+            layerRuteManual = L.polyline(hasil.manual.koordinat_jalur, {
+                color: '#1976d2', weight: 6, opacity: 0.9
+            }).addTo(map);
 
-        // Perbarui nomor pada pin hijau agar mengikuti urutan optimal Greedy
-        urutanNomorPin = hasil.greedy.urutan_tujuan.slice(1);
-        sudahDihitung = true;
-        perbaruiTampilanPin();
+            urutanNomorPin = hasil.manual.urutan_tujuan.slice(1);
+            warnaPinAktif = 'manual';
+            perbaruiTampilanPin();
 
-        koordinatGreedyTerakhir = hasil.greedy.koordinat_jalur;
-        document.getElementById('btn-simulasi').style.display = 'block';
+            koordinatSimulasiAktif = hasil.manual.koordinat_jalur;
+            namaModeSimulasi = "Sesuai Urutan";
+            btnSimulasi.style.display = 'block';
+            btnSimulasi.innerText = "🏍️ Simulasi Kurir (Sesuai Urutan)";
 
-        tampilkanKartuHasil(hasil);
+            tampilkanKartuTunggal(hasil.manual, 'kartu-manual', '1. Mode Sesuai Urutan Input Pengguna', hasil.info_graf);
+
+        } else if (modeDipilih === 'greedy') {
+            // MODE 2: OTOMATIS (GREEDY ALGORITHM)
+            layerRuteGreedy = L.polyline(hasil.greedy.koordinat_jalur, {
+                color: '#00aa13', weight: 6, opacity: 0.9
+            }).addTo(map);
+
+            urutanNomorPin = hasil.greedy.urutan_tujuan.slice(1);
+            warnaPinAktif = 'greedy';
+            perbaruiTampilanPin();
+
+            koordinatSimulasiAktif = hasil.greedy.koordinat_jalur;
+            namaModeSimulasi = "Otomatis (Greedy)";
+            btnSimulasi.style.display = 'block';
+            btnSimulasi.innerText = "🏍️ Simulasi Kurir (Otomatis - Greedy)";
+
+            tampilkanKartuTunggal(hasil.greedy, 'kartu-greedy', '2. Mode Otomatis (Greedy Algorithm)', hasil.info_graf);
+
+        } else {
+            // MODE PERBANDINGAN KEDUANYA
+            layerRuteManual = L.polyline(hasil.manual.koordinat_jalur, {
+                color: '#1976d2', weight: 5, dashArray: '10, 10', opacity: 0.85
+            }).addTo(map);
+
+            layerRuteGreedy = L.polyline(hasil.greedy.koordinat_jalur, {
+                color: '#00aa13', weight: 6, opacity: 0.9
+            }).addTo(map);
+
+            urutanNomorPin = hasil.greedy.urutan_tujuan.slice(1);
+            warnaPinAktif = 'greedy';
+            perbaruiTampilanPin();
+
+            koordinatSimulasiAktif = hasil.greedy.koordinat_jalur;
+            namaModeSimulasi = "Otomatis (Greedy)";
+            btnSimulasi.style.display = 'block';
+            btnSimulasi.innerText = "🏍️ Simulasi Kurir (Rute Greedy)";
+
+            tampilkanKartuPerbandingan(hasil);
+        }
     }
 
-    function tampilkanKartuHasil(hasil) {
-        const buatListRuas = (rincian) => {
-            return rincian.map(r => 
-                `<li><b>${r.dari} &rarr; ${r.ke}</b>: ${r.jarak_km} km <br><small>(via: ${r.jalur.join(' &rarr; ')})</small></li>`
-            ).join('');
-        };
+    function buatListRuas(rincian) {
+        return rincian.map(r => 
+            `<li><b>${r.dari} &rarr; ${r.ke}</b>: ${r.jarak_km} km <br><small>(via: ${r.jalur.join(' &rarr; ')})</small></li>`
+        ).join('');
+    }
 
+    function tampilkanKartuTunggal(dataMode, kelasKartu, judulKartu, infoGraf) {
+        document.getElementById('area-hasil').innerHTML = `
+            <div class="kartu-hasil ${kelasKartu}">
+                <h4>${judulKartu}</h4>
+                <div><b>Urutan Kunjungan:</b> ${dataMode.urutan_tujuan.join(' &rarr; ')}</div>
+                <ul>${buatListRuas(dataMode.rincian_ruas)}</ul>
+                <div><b>Total Jarak Tempuh: ${dataMode.total_jarak_km} km</b></div>
+            </div>
+
+            <div class="kartu-hasil kartu-graf">
+                <h4>Info Penelusuran Graph (BFS & DFS)</h4>
+                <div><b>BFS:</b> ${infoGraf.bfs.join(' &rarr; ')}</div>
+                <div style="margin-top:4px;"><b>DFS:</b> ${infoGraf.dfs.join(' &rarr; ')}</div>
+            </div>
+        `;
+    }
+
+    function tampilkanKartuPerbandingan(hasil) {
         let infoHemat = hasil.selisih_km > 0
             ? `Rute Greedy lebih hemat <b>${hasil.selisih_km} km</b> dibanding sesuai urutan!`
             : `Urutan input pengguna sudah optimal (${hasil.greedy.total_jarak_km} km).`;
@@ -323,7 +416,7 @@
             <div class="badge-hemat">${infoHemat}</div>
 
             <div class="kartu-hasil kartu-greedy">
-                <h4>2. Otomatis - Greedy (Garis Hijau & Pin 1-2-3)</h4>
+                <h4>2. Otomatis - Greedy (Garis Hijau)</h4>
                 <div><b>Urutan:</b> ${hasil.greedy.urutan_tujuan.join(' &rarr; ')}</div>
                 <ul>${buatListRuas(hasil.greedy.rincian_ruas)}</ul>
                 <div><b>Total Jarak: ${hasil.greedy.total_jarak_km} km</b></div>
@@ -335,18 +428,12 @@
                 <ul>${buatListRuas(hasil.manual.rincian_ruas)}</ul>
                 <div><b>Total Jarak: ${hasil.manual.total_jarak_km} km</b></div>
             </div>
-
-            <div class="kartu-hasil kartu-graf">
-                <h4>Info Penelusuran Graph (M5)</h4>
-                <div><b>BFS:</b> ${hasil.info_graf.bfs.join(' &rarr; ')}</div>
-                <div style="margin-top:4px;"><b>DFS:</b> ${hasil.info_graf.dfs.join(' &rarr; ')}</div>
-            </div>
         `;
     }
 
-    // Simulasi Kurir Motor Bergerak di Sepanjang Jalur Greedy
+    // Simulasi Kurir Motor Bergerak Sesuai Mode yang Sedang Dijalankan
     function jalankanSimulasiKurir() {
-        if (koordinatGreedyTerakhir.length === 0) return;
+        if (koordinatSimulasiAktif.length === 0) return;
         if (markerKurir) map.removeLayer(markerKurir);
 
         const ikonMotor = L.divIcon({
@@ -357,26 +444,26 @@
         });
 
         let indeks = 0;
-        markerKurir = L.marker(koordinatGreedyTerakhir[0], { icon: ikonMotor, zIndexOffset: 1000 })
+        markerKurir = L.marker(koordinatSimulasiAktif[0], { icon: ikonMotor, zIndexOffset: 1000 })
             .addTo(map)
-            .bindPopup("🏍️ Kurir berangkat dari titik awal...")
+            .bindPopup(`🏍️ Kurir jalan (${namaModeSimulasi})...`)
             .openPopup();
 
         const interval = setInterval(() => {
             indeks++;
-            if (indeks >= koordinatGreedyTerakhir.length) {
+            if (indeks >= koordinatSimulasiAktif.length) {
                 clearInterval(interval);
-                markerKurir.setPopupContent("✅ Semua tujuan selesai diantar!").openPopup();
+                markerKurir.setPopupContent(`✅ Selesai (${namaModeSimulasi})!`).openPopup();
                 return;
             }
-            markerKurir.setLatLng(koordinatGreedyTerakhir[indeks]);
+            markerKurir.setLatLng(koordinatSimulasiAktif[indeks]);
         }, 850);
     }
 
     function resetSemua() {
         tujuanTerpilih = [];
         urutanNomorPin = [];
-        sudahDihitung = false;
+        warnaPinAktif = 'manual';
         renderDaftarTujuan();
         perbaruiTampilanPin();
         document.getElementById('area-hasil').innerHTML = '';
