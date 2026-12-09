@@ -1,4 +1,4 @@
-# Aplikasi Navigasi Multi-Tujuan (Surabaya)
+# Aplikasi Navigasi Multi Tujuan 
 
 Aplikasi web simulasi navigasi dan optimasi rute pengantaran multi-tujuan berbasis **Python (Flask)** dan **OpenStreetMap (Leaflet.js)**. Proyek ini mengimplementasikan konsep Struktur Data dan Algoritma untuk membandingkan efisiensi jarak tempuh antara rute sesuai urutan input pengguna dengan rute otomatis menggunakan algoritma **Greedy**.
 
@@ -10,7 +10,7 @@ Aplikasi web simulasi navigasi dan optimasi rute pengantaran multi-tujuan berbas
 
 ## Video Demonstrasi Aplikasi
 
-*(Hapus baris ini setelah video `.mp4` berhasil di-drag-and-drop ke sini melalui editor GitHub)*
+(https://drive.google.com/file/d/19_4g6aKNuRZGht4SwF5nXqqQYglH45-R/view?usp=sharing)
 
 ---
 
