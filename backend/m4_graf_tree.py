@@ -74,7 +74,7 @@ class PetaGraph:
 
 
 # =====================================================================
-# 4. DATASET JARINGAN JALAN SURABAYA (CONTOH PETA NYATA)
+# 4. DATASET JARINGAN JALAN SURABAYA (13 TITIK LOKASI NYATA)
 # =====================================================================
 def buat_peta_surabaya():
     peta = PetaGraph()
@@ -91,6 +91,9 @@ def buat_peta_surabaya():
         ("TP", "Tunjungan Plaza", -7.2624, 112.7381),
         ("BRATANG", "Terminal Bratang", -7.2995, 112.7663),
         ("KBS", "Kebun Binatang Surabaya (KBS)", -7.2959, 112.7376),
+        ("PASAR_TURI", "Stasiun Surabaya Pasar Turi", -7.2481, 112.7311),
+        ("ROYAL_PLAZA", "Royal Plaza Surabaya", -7.3092, 112.7344),
+        ("CIPUTRA", "Ciputra World Surabaya", -7.2926, 112.7197),
     ]
 
     for id_lok, nama, lat, lng in daftar_titik:
@@ -106,10 +109,20 @@ def buat_peta_surabaya():
         ("UNAIR_C", "SOETOMO"),
         ("KERTAJAYA", "BRATANG"),
         ("SOETOMO", "GUBENG"),
+        ("SOETOMO", "KERTAJAYA"),
         ("GUBENG", "TP"),
         ("GUBENG", "BRATANG"),
+        ("GUBENG", "KBS"),
+        ("SOETOMO", "BRATANG"),
         ("BRATANG", "KBS"),
         ("TP", "KBS"),
+        ("TP", "PASAR_TURI"),
+        ("GUBENG", "PASAR_TURI"),
+        ("KBS", "ROYAL_PLAZA"),
+        ("BRATANG", "ROYAL_PLAZA"),
+        ("ROYAL_PLAZA", "CIPUTRA"),
+        ("TP", "CIPUTRA"),
+        ("KBS", "CIPUTRA"),
     ]
 
     for asal, tujuan in daftar_jalan:
